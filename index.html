@@ -135,6 +135,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
         <button class="pri" id="camBtn" onclick="toggleLive()">📷 カメラ開始</button>
         <button id="camSw" onclick="switchCam()" style="display:none">🔄 切替</button>
       </div>
+      <div class="hint" id="camLabel" style="margin-top:4px"></div>
+      <div class="hint" style="margin-top:2px">ピントが合わん時：15〜20cm離して、バーコードを枠の横幅いっぱいくらいに。ぼやけたままなら「切替」で別のレンズへ</div>
       <div class="row" style="margin-top:8px">
         <input id="scan-jan" type="text" inputmode="numeric" placeholder="JANを手入力 / USBリーダーでピッ" autocomplete="off">
         <button style="flex:0 0 auto" onclick="manualScan()">検索</button>
@@ -373,19 +375,46 @@ async function pickCams() {
   if (cams.length) return;
   try {
     cams = await Html5Qrcode.getCameras();
-    const saved = store('camId');
+    const saved = store('camId2');
     let i = cams.findIndex(c => c.id === saved);
-    if (i < 0) {
-      const back = cams.map((c, k) => ({ c, k })).filter(x => /back|rear|environment|背面|後/i.test(x.c.label));
-      i = back.length ? back[back.length - 1].k : -1;
-    }
+    if (i < 0) i = bestCam(cams);
     camIdx = i;
   } catch (e) { cams = []; camIdx = -1; }
+}
+/* 近くにピントが合うレンズを優先する。
+ * iPhone：トリプル/デュアル広角（自動でマクロに切り替わる）→ 普通の背面カメラ → それ以外。望遠・超広角は後回し */
+function bestCam(list) {
+  const score = l => {
+    l = l || '';
+    if (/front|前面|user|facetime/i.test(l)) return -10;
+    if (/triple|トリプル/i.test(l)) return 50;
+    if (/dual wide|デュアル広角/i.test(l)) return 45;
+    if (/telephoto|望遠/i.test(l)) return 5;
+    if (/ultra ?wide|超広角/i.test(l)) return 10;
+    if (/dual|デュアル/i.test(l)) return 30;
+    if (/^(back camera|背面カメラ)$/i.test(l.trim())) return 40;
+    if (/back|rear|environment|背面|後/i.test(l)) return 20;
+    return 0;
+  };
+  let best = -1, bs = -99;
+  list.forEach((c, k) => { const s = score(c.label); if (s > bs) { bs = s; best = k; } });
+  return bs > 0 ? best : -1;
 }
 function camSource() { return camIdx >= 0 && cams[camIdx] ? cams[camIdx].id : { facingMode: 'environment' }; }
 async function startScanner(elId, onCode) {
   const s = new Html5Qrcode(elId, { formatsToSupport: FORMATS(), verbose: false });
-  await s.start(camSource(), { fps: 12, qrbox: (w, h) => ({ width: Math.min(300, w * .85), height: Math.min(150, h * .5) }) }, onCode, () => {});
+  const cfg = { fps: 12, qrbox: (w, h) => ({ width: Math.min(300, w * .85), height: Math.min(150, h * .5) }) };
+  const id = camIdx >= 0 && cams[camIdx] ? cams[camIdx].id : null;
+  // 高めの解像度＋連続オートフォーカスを頼む（対応していない端末は無視される）
+  cfg.videoConstraints = Object.assign(id ? { deviceId: { exact: id } } : { facingMode: 'environment' },
+    { width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' }] });
+  try {
+    await s.start(camSource(), cfg, onCode, () => {});
+  } catch (e) { // 細かい指定でこけたら素の設定でやり直す
+    delete cfg.videoConstraints;
+    await s.start(camSource(), cfg, onCode, () => {});
+  }
+  const lb = $('camLabel'); if (lb) lb.textContent = id ? 'レンズ：' + (cams[camIdx].label || (camIdx + 1) + '番目') : '';
   return s;
 }
 async function toggleLive() { live ? stopLive() : startLive(); }
@@ -414,7 +443,7 @@ async function stopLive() {
 }
 async function switchCam() {
   if (!cams.length) return;
-  camIdx = (camIdx + 1) % cams.length; store('camId', cams[camIdx].id);
+  camIdx = (camIdx + 1) % cams.length; store('camId2', cams[camIdx].id);
   await stopLive(); startLive();
 }
 function onLiveCode(code) {
