@@ -72,10 +72,13 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   .seg{display:flex;background:#f0f1f3;border-radius:10px;padding:3px;margin:8px 0}
   .seg button{flex:1;background:none;color:var(--mut);padding:9px 4px}
   .seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.1)}
-  .seg.mode button.on[data-m=in]{color:var(--ok)}
-  .seg.mode button.on[data-m=out]{color:var(--ng)}
-  #liveWrap{position:relative;border-radius:12px;overflow:hidden;background:#000}
-  #live,#reader{width:100%;min-height:200px}
+  #liveWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;max-height:38vh}
+  #live,#reader{width:100%;min-height:180px}
+  #live video{max-height:38vh;object-fit:cover}
+  #scanOk{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;background:rgba(22,163,74,.95);color:#fff;font-weight:700;font-size:16px;transform:translateY(100%);transition:transform .15s;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #scanOk.on{transform:none}
+  #scanOk.ng{background:rgba(220,38,38,.95)}
+  .res.latest{border:2px solid var(--ok)}
   #liveOff{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1;font-size:14px;text-align:center;padding:20px}
   .camctl{display:flex;gap:6px;margin-top:8px}
   .camctl button{flex:1;padding:10px}
@@ -100,6 +103,11 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   .loc{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer}
   .loc .w{flex:1;min-width:0}
   .loc b{font-size:16px}
+  .qc{display:flex;align-items:center;gap:6px}
+  .qc button{width:40px;height:40px;padding:0;font-size:20px;border-radius:10px}
+  .qc .qm{background:var(--ng2);color:var(--ng)}
+  .qc .qp{background:var(--ok2);color:var(--ok)}
+  .qc .qn{min-width:34px;text-align:center;font-size:20px}
   .newform{margin-top:10px;border-top:1px dashed var(--bd);padding-top:8px}
   .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
   .badge.in{background:var(--ok2);color:var(--ok)}.badge.out{background:var(--ng2);color:var(--ng)}.badge.new{background:#fff4dc;color:#92400e}
@@ -111,7 +119,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   .filters select{font-size:14px;padding:8px}
   .sum{font-size:12px;color:var(--mut);margin:6px 2px 8px}
   .log{font-size:13px;border-bottom:1px solid var(--bd);padding:8px 2px}
-  .t-入荷{color:var(--ok)}.t-出荷{color:var(--ng)}.t-移動{color:var(--pri)}.t-数の修正{color:var(--warn)}.t-移行{color:var(--mut)}
+  .t-登録{color:var(--ok)}.t-出荷{color:var(--ng)}.t-移動{color:var(--pri)}.t-残数変更{color:var(--warn)}.t-移行{color:var(--mut)}
   .empty{text-align:center;color:var(--mut);padding:24px 0}
 </style>
 </head>
@@ -125,12 +133,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   <!-- スキャン（メイン） -->
   <section id="p-scan" class="page on">
     <div class="card" style="padding:10px">
-      <div class="seg mode" id="modeSeg">
-        <button data-m="see" class="on">🔍 確認</button>
-        <button data-m="in">📥 入荷 +1</button>
-        <button data-m="out">📤 出荷 −1</button>
-      </div>
-      <div id="liveWrap"><div id="live"></div><div id="liveOff">「カメラ開始」を押して、バーコードを映してな</div></div>
+      <div id="liveWrap"><div id="live"></div><div id="scanOk"></div><div id="liveOff">「カメラ開始」を押して、バーコードを映してな</div></div>
       <div class="camctl">
         <button class="pri" id="camBtn" onclick="toggleLive()">📷 カメラ開始</button>
         <button id="camSw" onclick="switchCam()" style="display:none">🔄 切替</button>
@@ -141,21 +144,22 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
         <input id="scan-jan" type="text" inputmode="numeric" placeholder="JANを手入力 / USBリーダーでピッ" autocomplete="off">
         <button style="flex:0 0 auto" onclick="manualScan()">検索</button>
       </div>
-      <div class="defaults" id="defaults"></div>
+      <button style="width:100%;margin-top:8px;padding:9px;font-size:14px" onclick="openIn(null)">📝 JANがない商品を登録する</button>
     </div>
-    <div class="histhead"><span id="histCount">チェックした商品</span><button onclick="clearHist()">全部消す</button></div>
+    <div class="histhead"><span id="histCount">読み取った商品</span><button onclick="clearHist()">全部消す</button></div>
     <div id="results"></div>
   </section>
 
   <!-- 入荷（細かく登録） -->
   <section id="p-in" class="page">
+    <button style="background:none;padding:6px 2px;margin-bottom:6px" onclick="backToScan()">← スキャンに戻る</button>
     <div class="card">
+      <h2 style="font-size:17px;margin:0 0 4px">📝 商品登録</h2>
+      <div id="in-known"></div>
       <label>JAN（バーコード）</label>
       <div class="row">
-        <input id="in-jan" type="text" inputmode="numeric" placeholder="スキャン または 入力" autocomplete="off">
-        <div class="scanbtns"><button onclick="scanTo('in')">📷</button></div>
+        <input id="in-jan" type="text" inputmode="numeric" placeholder="JANがない商品は空欄でOK" autocomplete="off">
       </div>
-      <div id="in-known"></div>
       <label>商品名</label>
       <input id="in-name" type="text" placeholder="例：BRXL-PT6U3-BKE">
       <div class="row">
@@ -168,14 +172,14 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
       <div id="in-state"></div>
       <label id="in-memo-l">段ボール番号・メモ</label>
       <input id="in-memo" type="text" placeholder="例：箱A-3、上から2段目">
-      <label>個数</label>
+      <label>個数（今ここにある数）</label>
       <div class="qty">
         <button onclick="step('in-qty',-1)">−</button>
         <input id="in-qty" type="number" value="1" min="1" inputmode="numeric">
         <button onclick="step('in-qty',1)">＋</button>
       </div>
-      <button class="pri big" id="in-go" onclick="doReceive()">入荷を登録</button>
-      <div class="hint">ここで選んだ担当・場所・状態・メモが、スキャン画面の「入荷 +1」の入荷先にもなります。</div>
+      <button class="pri big" id="in-go" onclick="doReceive()">登録する</button>
+      <div class="hint">担当・場所・状態は次の登録でも最初から選ばれた状態になります。同じ商品・同じ場所がすでにあれば、その数に足されます。</div>
     </div>
   </section>
 
@@ -203,8 +207,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
 
 <nav>
   <button class="on" data-p="scan"><span>📷</span>スキャン</button>
-  <button data-p="in"><span>📥</span>入荷</button>
-  <button data-p="list"><span>🔍</span>在庫一覧</button>
+  <button data-p="list"><span>🔍</span>在庫</button>
   <button data-p="log"><span>🕘</span>履歴</button>
 </nav>
 
@@ -235,10 +238,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
     <h3 id="act-title"></h3>
     <div id="act-sub" class="hint" style="margin-top:0"></div>
     <div class="seg" id="act-seg">
-      <button data-m="ship" class="on">出荷</button>
+      <button data-m="adjust" class="on">残数</button>
       <button data-m="move">移動</button>
-      <button data-m="adjust">数を直す</button>
-      <button data-m="edit">情報</button>
+      <button data-m="edit">商品情報</button>
     </div>
     <div id="m-qty">
       <label id="m-qty-l">個数</label>
@@ -358,12 +360,12 @@ function makePicker(elId, kind, saveKey) {
 /* ---------- タブ ---------- */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.p));
 function show(p) {
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.p === (p === 'in' ? 'scan' : p)));
   document.querySelectorAll('.page').forEach(s => s.classList.toggle('on', s.id === 'p-' + p));
   if (p !== 'scan' && live) stopLive();
   if (p === 'list') loadInv();
   if (p === 'log') loadLogs();
-  if (p === 'scan') renderDefaults();
+  window.scrollTo(0, 0);
 }
 
 /* ---------- カメラ（連続読み取り） ---------- */
@@ -455,150 +457,94 @@ function onLiveCode(code) {
 function manualScan() { const v = $('scan-jan').value.trim(); if (v) { $('scan-jan').value = ''; handleScan(v); } }
 $('scan-jan').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); manualScan(); } });
 
-/* ---------- スキャン結果（チェックした商品） ---------- */
-let mode = store('mode') || 'see';
+/* ---------- スキャン結果（読み取った商品） ---------- */
 let HIST = [];
 try { HIST = JSON.parse(store('hist') || '[]'); } catch (e) { HIST = []; }
-function saveHist() { store('hist', JSON.stringify(HIST.slice(0, 60))); }
-document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => setScanMode(b.dataset.m));
-function setScanMode(m) {
-  mode = m; store('mode', m);
-  document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
-  renderDefaults();
-}
-function renderDefaults() {
-  if (mode !== 'in') { $('defaults').innerHTML = mode === 'out' ? '読み取ったらその場で1個出荷します（場所が複数ある時は選ぶ）' : '読み取ると商品と在庫の場所が出ます'; return; }
-  const parts = [inPlace && inPlace.value, inState && inState.value, $('in-memo').value.trim()].filter(Boolean).join(' / ');
-  $('defaults').innerHTML = `入荷先：<b>${esc(parts || '場所が未選択')}</b>${inOwner && inOwner.value ? ' ・担当 <b>' + esc(inOwner.value) + '</b>' : ''} <a onclick="show('in')">変更</a>`;
+function saveHist() { store('hist', JSON.stringify(HIST.slice(0, 60).map(h => Object.assign({}, h, { loading: false })))); }
+function scanFlash(text, ng) {
+  const f = $('scanOk'); if (!f) return;
+  f.textContent = text; f.className = ng ? 'ng on' : 'on';
+  clearTimeout(f._h); f._h = setTimeout(() => f.className = '', 1600);
 }
 async function handleScan(code) {
   beep();
+  scanFlash('✓ 読み取りOK　' + code);
   const tmp = { jan: code, name: '読み込み中…', loading: true, at: Date.now() };
   HIST = HIST.filter(h => h.jan !== code); HIST.unshift(tmp); renderHist(true);
   try {
     const r = await call('lookupJan', code);
     const h = { jan: r.jan, name: r.name, kind: r.kind, image: r.image, rows: r.rows, web: r.web, at: Date.now() };
     HIST = HIST.filter(x => x !== tmp && x.jan !== h.jan); HIST.unshift(h);
-    if (mode === 'in') await quickIn(h);
-    else if (mode === 'out') await quickOut(h);
+    scanFlash('✓ ' + (h.name || (h.web && h.web.names && h.web.names[0]) || '未登録の商品') + (h.name ? '（在庫 ' + total(h) + '個）' : ''));
     saveHist(); renderHist(true);
   } catch (e) {
-    HIST = HIST.filter(x => x !== tmp); renderHist(); beep(false); toast(e, true);
+    HIST = HIST.filter(x => x !== tmp); renderHist(); beep(false); scanFlash('読み取りエラー', true); toast(e, true);
   }
 }
 function total(h) { return (h.rows || []).reduce((s, x) => s + (x.qty || 0), 0); }
-async function quickIn(h) {
-  if (!h.name) { h.badge = 'new'; return; } // 初めての商品は名前を確認してから登録
-  if (!inPlace.value) { h.badge = ''; toast('入荷先の場所を「入荷」タブで選んでな', true); return; }
-  await doQuickIn(h);
-}
-async function doQuickIn(h, name, o) {
-  o = o || {};
-  const qty = Number(o.qty) || 1;
-  const r = await call('receive', {
-    jan: h.jan, name: name || h.name, kind: h.kind || (h.web && h.web.kind) || '', image: h.image || '',
-    owner: o.owner != null ? o.owner : inOwner.value, place: o.place != null ? o.place : inPlace.value,
-    state: o.state != null ? o.state : inState.value, memo: o.memo != null ? o.memo : $('in-memo').value.trim(),
-    qty, user: $('user').value.trim()
-  });
-  h.name = r.name || name || h.name; h.badge = 'in'; h.web = null; h.draft = null;
-  const row = (h.rows || []).find(x => x.id === r.id);
-  if (row) row.qty = r.qty; else (h.rows = h.rows || []).push(r);
-  toast(`＋${qty} 入荷：${h.name}（${r.place} 残 ${r.qty}）`);
-}
-/* 初めての商品カード用：場所・状態のプルダウン（候補＋自由入力） */
-function nfSelect(i, key, kind, cur, allowEmpty) {
-  const opts = CFG[kind] || [];
-  const isFree = cur && opts.indexOf(cur) < 0;
-  return `<select id="nf-${key}-${i}" onchange="nfDraft(${i})">` +
-    (allowEmpty ? `<option value=""${!cur ? ' selected' : ''}>（なし）</option>` : `<option value=""${!cur ? ' selected' : ''}>選んでな</option>`) +
-    opts.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('') +
-    `<option value="__free"${isFree ? ' selected' : ''}>その他（自由に入力）</option></select>` +
-    `<input type="text" id="nf-${key}f-${i}" placeholder="自由に入力" value="${isFree ? esc(cur) : ''}" oninput="nfDraft(${i})" style="margin-top:6px;${isFree ? '' : 'display:none'}">`;
-}
-function nfVal(i, key) {
-  const s = $('nf-' + key + '-' + i); if (!s) return '';
-  const f = $('nf-' + key + 'f-' + i);
-  if (s.value === '__free') { f.style.display = 'block'; return f.value.trim(); }
-  f.style.display = 'none'; return s.value;
-}
-function nfDraft(i) {
-  const h = HIST[i]; if (!h) return;
-  h.draft = { name: $('nf-' + i).value, place: nfVal(i, 'place'), state: nfVal(i, 'state'), memo: $('nf-memo-' + i).value, qty: $('nf-qty-' + i).value };
-  const box = /段ボール|箱/.test(h.draft.state);
-  $('nf-memo-' + i).placeholder = box ? 'どの段ボールか（例：箱A-3）' : '例：上から2段目';
-}
-async function quickOut(h) {
-  const have = (h.rows || []).filter(x => x.qty > 0);
-  if (!have.length) { h.badge = ''; beep(false); toast(h.name ? '在庫が0です' : 'このJANは未登録です', true); return; }
-  if (have.length > 1) { h.badge = ''; h.pickOut = true; toast('場所が複数あるから、出す場所をタップしてな'); return; }
-  await doQuickOut(h, have[0]);
-}
-async function doQuickOut(h, row) {
-  const r = await call('ship', { id: row.id, qty: 1, user: $('user').value.trim() });
-  row.qty = r.qty; h.badge = 'out'; h.pickOut = false;
-  toast(`−1 出荷：${h.name}（${row.place} 残 ${r.qty}）`);
-}
 function renderHist(flash) {
-  $('histCount').textContent = `チェックした商品（${HIST.filter(h => !h.loading).length}）`;
+  $('histCount').textContent = `読み取った商品（${HIST.filter(h => !h.loading).length}）`;
   if (!HIST.length) { $('results').innerHTML = '<div class="empty">まだ読み取った商品はありません</div>'; return; }
   $('results').innerHTML = HIST.map((h, i) => {
-    const tot = total(h), have = (h.rows || []).filter(x => x.qty > 0);
-    const badge = h.badge === 'in' ? '<span class="badge in">＋1 入荷</span>' : h.badge === 'out' ? '<span class="badge out">−1 出荷</span>' : h.badge === 'new' ? '<span class="badge new">未登録</span>' : '';
+    const tot = total(h), have = (h.rows || []).filter(x => x.qty > 0 || (h.rows || []).length <= 3);
     const pic = h.image ? `<img class="pic" src="${esc(h.image)}" referrerpolicy="no-referrer" alt="" onerror="this.outerHTML='<div class=&quot;pic none&quot;>📦</div>'">` : '<div class="pic none">📦</div>';
+    const isNew = !h.loading && !h.name;
     const name = h.loading ? '読み込み中…' : (h.name || (h.web && h.web.names && h.web.names[0]) || '（商品名が見つかりません）');
-    const locs = have.map(x => `<div class="loc" data-i="${i}" data-id="${esc(x.id)}"><div class="w"><span class="tag pl">📍${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag box">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}${x.owner ? `<span class="tag">${esc(x.owner)}</span>` : ''}</div><b>${x.qty}</b>個</div>`).join('');
-    const d = h.draft || {};
-    const dName = d.name != null ? d.name : (h.web && h.web.names ? h.web.names[0] || '' : '');
-    const dPlace = d.place != null ? d.place : (inPlace ? inPlace.value : '');
-    const dState = d.state != null ? d.state : (inState ? inState.value : '');
-    const dMemo = d.memo != null ? d.memo : '';
-    const newForm = !h.loading && !h.name ? `<div class="newform"><label style="margin-top:0">商品名（${h.web && h.web.names && h.web.names.length ? 'Yahooから取得。長ければ直してな' : '入れてな'}）</label>
-        <input type="text" id="nf-${i}" value="${esc(dName)}" oninput="nfDraft(${i})">
-        <div class="row"><div><label>場所</label>${nfSelect(i, 'place', '場所', dPlace, false)}</div>
-        <div><label>状態</label>${nfSelect(i, 'state', '状態', dState, true)}</div></div>
-        <label>段ボール番号・メモ</label><input type="text" id="nf-memo-${i}" value="${esc(dMemo)}" oninput="nfDraft(${i})" placeholder="${/段ボール|箱/.test(dState) ? 'どの段ボールか（例：箱A-3）' : '例：上から2段目'}">
-        <label>個数</label><div class="qty"><button onclick="step('nf-qty-${i}',-1);nfDraft(${i})">−</button><input type="number" id="nf-qty-${i}" value="${esc(d.qty || 1)}" min="1" inputmode="numeric" oninput="nfDraft(${i})"><button onclick="step('nf-qty-${i}',1);nfDraft(${i})">＋</button></div>
-        <button class="ok big" style="margin-top:10px" onclick="registerNew(${i})">登録して入荷する</button></div>` : '';
-    return `<div class="res${flash && i === 0 ? ' flash' : ''}">
+    const badge = isNew ? '<span class="badge new">未登録</span>' : (h.badge === 'in' ? '<span class="badge in">登録した</span>' : h.badge === 'adj' ? '<span class="badge in">残数を更新</span>' : '');
+    const locs = have.map(x => `<div class="loc" data-i="${i}" data-id="${esc(x.id)}"><div class="w"><span class="tag pl">📍${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag box">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}${x.owner ? `<span class="tag">${esc(x.owner)}</span>` : ''}</div><div class="qc"><button class="qm" data-d="-1">−</button><b class="qn">${x.qty}</b><button class="qp" data-d="1">＋</button></div></div>`).join('');
+    return `<div class="res${flash && i === 0 ? ' flash' : ''}${i === 0 ? ' latest' : ''}">
       <div class="top">${pic}<div class="info">
         <div class="nm">${esc(name)}${badge}</div>
         <div class="jan">${esc(h.jan)} <button onclick="copyJan('${esc(h.jan)}')">コピー</button></div>
-        ${h.loading ? '' : `<div class="stock">在庫 <b>${tot}</b> 個${have.length > 1 ? `（${have.length}か所）` : ''}</div>`}
+        ${h.loading ? '' : (isNew ? '<div class="stock">まだ登録されてへん商品です</div>' : `<div class="stock">在庫 <b>${tot}</b> 個${have.length > 1 ? `（${have.length}か所）` : ''}</div>`)}
       </div></div>
-      ${locs ? `<div class="locs">${h.pickOut ? '<div class="hint" style="margin:0;color:var(--ng)">出荷する場所をタップ</div>' : ''}${locs}</div>` : ''}
-      ${!h.loading && h.name ? `<div class="acts"><button class="ok" onclick="histIn(${i})">＋1 入荷</button><button class="ng" onclick="histOut(${i})">−1 出荷</button><button onclick="removeHist(${i})">✕</button></div>` : (!h.loading ? `<div class="acts"><button onclick="removeHist(${i})">✕ 消す</button></div>` : '')}
-      ${newForm}
+      ${locs ? `<div class="locs"><div class="hint" style="margin:0">残数は − ＋ で変更。数字をタップすると直接入力・移動</div>${locs}</div>` : ''}
+      ${h.loading ? '' : `<div class="acts">
+        <button class="${isNew ? 'pri' : ''}" onclick="openIn(${i})">📝 ${isNew ? '商品登録' : '別の場所に登録'}</button>
+        <button style="flex:0 0 48px" onclick="removeHist(${i})">✕</button></div>`}
     </div>`;
   }).join('');
-  $('results').querySelectorAll('.loc').forEach(el => el.onclick = () => {
+  $('results').querySelectorAll('.loc').forEach(el => el.onclick = ev => {
     const h = HIST[+el.dataset.i], row = (h.rows || []).find(x => x.id === el.dataset.id);
     if (!row) return;
-    if (h.pickOut) { doQuickOut(h, row).then(() => { saveHist(); renderHist(); }).catch(e => toast(e, true)); }
-    else openAct(Object.assign({ name: h.name, jan: h.jan }, row), 'ship');
+    const d = ev.target.closest('[data-d]');
+    if (d) { ev.stopPropagation(); quickAdj(h, row, Number(d.dataset.d)); return; }
+    openAct(Object.assign({ name: h.name, jan: h.jan }, row), 'adjust');
   });
+  if (flash) { const el = $('results').querySelector('.res'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
 }
-async function registerNew(i) {
-  const h = HIST[i], nm = ($('nf-' + i).value || '').trim();
-  if (!nm) return toast('商品名を入れてな', true);
-  const o = { place: nfVal(i, 'place'), state: nfVal(i, 'state'), memo: $('nf-memo-' + i).value.trim(), qty: Math.max(1, Number($('nf-qty-' + i).value) || 1) };
-  if (!o.place) return toast('場所を選んでな', true);
-  try { await doQuickIn(h, nm, o); saveHist(); renderHist(); await refreshCfg(); } catch (e) { toast(e, true); }
-}
-async function histIn(i) {
-  const h = HIST[i];
-  if (!inPlace.value) { toast('入荷先の場所を「入荷」タブで選んでな', true); return show('in'); }
-  try { await doQuickIn(h); saveHist(); renderHist(); } catch (e) { toast(e, true); }
-}
-async function histOut(i) {
-  const h = HIST[i];
-  try { await quickOut(h); saveHist(); renderHist(); } catch (e) { toast(e, true); }
+/* − ＋ で残数をその場で変える（連打しても順番どおりに保存） */
+const adjQueue = {};
+function quickAdj(h, row, d) {
+  const nq = Math.max(0, (row.qty || 0) + d);
+  if (nq === row.qty) return;
+  const before = row.qty; row.qty = nq; h.badge = 'adj'; renderHist(); beep();
+  adjQueue[row.id] = (adjQueue[row.id] || Promise.resolve()).then(() =>
+    call('adjust', { id: row.id, qty: nq, user: $('user').value.trim(), note: 'スキャン画面' })
+  ).then(() => saveHist()).catch(e => { row.qty = before; renderHist(); toast(e, true); });
 }
 function removeHist(i) { HIST.splice(i, 1); saveHist(); renderHist(); }
 function clearHist() { if (!HIST.length) return; HIST = []; saveHist(); renderHist(); }
 function copyJan(j) {
   try { navigator.clipboard.writeText(j).then(() => toast('JANをコピーしたで'), () => toast(j)); } catch (e) { toast(j); }
 }
+
+/* ---------- 入荷画面（スキャンのカードから開く） ---------- */
+let inFrom = null; // どのカードから開いたか
+function openIn(i) {
+  const h = i == null ? null : HIST[i];
+  inFrom = h;
+  $('in-jan').value = h ? h.jan : ''; $('in-name').value = ''; $('in-kind').value = ''; $('in-qty').value = 1; $('in-known').innerHTML = ''; inImage = '';
+  if (h) {
+    inImage = h.image || '';
+    $('in-name').value = h.name || (h.web && h.web.names && h.web.names[0]) || '';
+    $('in-kind').value = h.kind || (h.web && h.web.kind) || '';
+    showKnown({ name: h.name, image: h.image, rows: h.rows || [], web: h.web });
+  }
+  show('in');
+  setTimeout(() => (h && $('in-name').value ? $('in-qty') : (h ? $('in-name') : $('in-name'))).focus(), 80);
+}
+function backToScan() { show('scan'); }
 
 /* ---------- 入荷タブ ---------- */
 let inPlace, inState, inOwner, modalScan = null;
@@ -632,24 +578,27 @@ async function lookupIn() {
     $('in-jan').value = r.jan; inImage = r.image || '';
     if (r.name) $('in-name').value = r.name;
     if (r.kind) $('in-kind').value = r.kind;
-    const have = r.rows.filter(x => x.qty > 0);
     const web = r.web && r.web.names && r.web.names.length ? r.web : null;
-    const img = r.image ? `<img src="${esc(r.image)}" referrerpolicy="no-referrer" style="width:64px;height:64px;object-fit:contain;float:right;margin-left:8px;background:#fff;border-radius:6px">` : '';
-    if (r.name) {
-      $('in-known').innerHTML = `<div class="known">${img}登録済み：<b>${esc(r.name)}</b>` +
-        (have.length ? '<br>今ある場所：' + have.map(x => `${esc(x.place || '未設定')}${x.memo ? '（' + esc(x.memo) + '）' : ''} ${x.qty}個`).join('、') : '<br>今は在庫0') + '<div style="clear:both"></div></div>';
-    } else if (web) {
-      $('in-name').value = web.names[0];
-      if (web.kind && !$('in-kind').value) $('in-kind').value = web.kind;
-      $('in-known').innerHTML = `<div class="known">${img}初めてのJAN。${esc(web.source || 'ネット')}で見つけた名前を入れたで（長かったら直してな）` +
-        (web.names.length > 1 ? '<div class="chips" style="margin-top:8px">' + web.names.map(n => `<button type="button" class="chip" data-n="${esc(n)}">${esc(n)}</button>`).join('') + '</div>' : '') + '<div style="clear:both"></div></div>';
-      $('in-known').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { $('in-name').value = b.dataset.n; });
-    } else {
-      $('in-known').innerHTML = '<div class="known">初めてのJANです。商品名を入れて登録してな。' +
-        (r.web && r.web.error ? `<br><span style="color:var(--warn)">${esc(r.web.error)}</span>` : (r.web ? '<br>Yahooでも見つからへんかった' : '')) + '</div>';
-    }
+    if (!r.name && web) { $('in-name').value = web.names[0]; if (web.kind && !$('in-kind').value) $('in-kind').value = web.kind; }
+    showKnown(r);
     if (!r.name && !web) $('in-name').focus(); else $('in-qty').select();
   } catch (e) { $('in-known').innerHTML = ''; toast(e, true); }
+}
+function showKnown(r) {
+  const have = (r.rows || []).filter(x => x.qty > 0);
+  const web = r.web && r.web.names && r.web.names.length ? r.web : null;
+  const img = r.image ? `<img src="${esc(r.image)}" referrerpolicy="no-referrer" style="width:72px;height:72px;object-fit:contain;float:right;margin-left:8px;background:#fff;border-radius:6px">` : '';
+  if (r.name) {
+    $('in-known').innerHTML = `<div class="known">${img}<b>${esc(r.name)}</b>` +
+      (have.length ? '<br>今ある場所：' + have.map(x => `${esc(x.place || '未設定')}${x.memo ? '（' + esc(x.memo) + '）' : ''} ${x.qty}個`).join('、') : '<br>今は在庫0') + '<div style="clear:both"></div></div>';
+  } else if (web) {
+    $('in-known').innerHTML = `<div class="known">${img}<b>初めての商品</b>：${esc(web.source || 'ネット')}で見つけた名前を入れたで（長かったら直してな）` +
+      (web.names.length > 1 ? '<div class="chips" style="margin-top:8px">' + web.names.map(n => `<button type="button" class="chip" data-n="${esc(n)}">${esc(n)}</button>`).join('') + '</div>' : '') + '<div style="clear:both"></div></div>';
+    $('in-known').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { $('in-name').value = b.dataset.n; });
+  } else if (r.web !== undefined || $('in-jan').value) {
+    $('in-known').innerHTML = '<div class="known"><b>初めての商品</b>：商品名を入れて登録してな。' +
+      (r.web && r.web.error ? `<br><span style="color:var(--warn)">${esc(r.web.error)}</span>` : '') + '</div>';
+  }
 }
 $('in-jan').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lookupIn(); } });
 $('in-jan').addEventListener('change', lookupIn);
@@ -664,9 +613,17 @@ async function doReceive() {
   const b = $('in-go'); b.disabled = true;
   try {
     const r = await call('receive', p);
-    toast(`入荷OK：${r.name || r.jan} ＋${p.qty}（残 ${r.qty}）`);
-    $('in-jan').value = ''; $('in-name').value = ''; $('in-kind').value = ''; $('in-qty').value = 1; $('in-known').innerHTML = ''; inImage = '';
+    toast(`登録OK：${r.name || r.jan}（${r.place} ${r.qty}個）`);
+    // スキャン画面のカードを最新にして戻る
+    let h = inFrom && HIST.indexOf(inFrom) >= 0 ? inFrom : (p.jan ? HIST.find(x => x.jan === r.jan) : null);
+    if (!h) { h = { jan: r.jan, name: r.name, image: r.image || p.image, rows: [], at: Date.now() }; HIST.unshift(h); }
+    h.name = r.name || p.name; h.kind = p.kind; h.web = null; h.badge = 'in'; if (p.image) h.image = p.image;
+    const row = (h.rows = h.rows || []).find(x => x.id === r.id);
+    if (row) row.qty = r.qty; else h.rows.push(r);
+    HIST = [h].concat(HIST.filter(x => x !== h)); saveHist();
+    $('in-jan').value = ''; $('in-name').value = ''; $('in-kind').value = ''; $('in-qty').value = 1; $('in-known').innerHTML = ''; inImage = ''; inFrom = null;
     await refreshCfg();
+    show('scan'); renderHist(true);
   } catch (e) { toast(e, true); }
   b.disabled = false;
 }
@@ -702,7 +659,7 @@ function renderList() {
     .sort((a, b) => (a.place + a.name).localeCompare(b.place + b.name, 'ja'));
   $('sum').textContent = `${rows.length}件 ・ 合計 ${rows.reduce((s, x) => s + x.qty, 0)}個`;
   $('list').innerHTML = rows.length ? rows.map(itemHtml).join('') : '<div class="empty">該当なし</div>';
-  $('list').querySelectorAll('.item').forEach(el => el.onclick = () => openAct(rows.find(r => r.id === el.dataset.id), 'ship'));
+  $('list').querySelectorAll('.item').forEach(el => el.onclick = () => openAct(rows.find(r => r.id === el.dataset.id), 'adjust'));
 }
 ['q', 'f-place', 'f-owner', 'f-zero'].forEach(id => $(id).addEventListener('input', renderList));
 
@@ -717,7 +674,7 @@ function openAct(x, m) {
   $('act-note').value = ''; $('mv-memo').value = x.memo || '';
   mvPlace.set(x.place === '未設定' ? '' : x.place); mvState.set(x.state);
   $('ed-name').value = x.name || ''; $('ed-kind').value = x.kind || ''; $('ed-owner').value = x.owner || '';
-  setMode(m || 'ship');
+  setMode(m || 'adjust');
   $('actModal').classList.add('on');
 }
 function closeAct() { $('actModal').classList.remove('on'); cur = null; }
@@ -729,9 +686,9 @@ function setMode(m) {
   $('m-qty').style.display = m === 'edit' ? 'none' : 'block';
   $('m-note').style.display = m === 'edit' ? 'none' : 'block';
   const q = $('act-qty');
-  if (m === 'adjust') { $('m-qty-l').textContent = '正しい残数'; q.min = 0; q.value = cur ? cur.qty : 0; }
+  if (m === 'adjust') { $('m-qty-l').textContent = '今ここにある数'; q.min = 0; q.value = cur ? cur.qty : 0; }
   else { $('m-qty-l').textContent = m === 'move' ? '動かす個数' : '出荷する個数'; q.min = 1; q.value = m === 'move' && cur ? cur.qty : 1; }
-  $('act-go').textContent = { ship: '出荷する', move: '移動する', adjust: 'この数に直す', edit: '保存する' }[m];
+  $('act-go').textContent = { ship: '出荷する', move: '移動する', adjust: 'この数にする', edit: '保存する' }[m];
   $('act-go').className = 'big ' + (m === 'ship' ? 'ng' : 'pri');
 }
 async function doAct() {
@@ -745,7 +702,7 @@ async function doAct() {
       if (!mvPlace.value) throw '移動先の場所を選んでな';
       await call('move', { id: cur.id, qty, place: mvPlace.value, state: mvState.value, memo: $('mv-memo').value.trim(), user, note });
       toast(`移動OK：${qty}個 → ${mvPlace.value}`); await refreshCfg();
-    } else if (amode === 'adjust') { const r = await call('adjust', { id: cur.id, qty, user, note }); newQty = r.qty; toast(`残数を ${r.qty}個 に直したで`); }
+    } else if (amode === 'adjust') { const r = await call('adjust', { id: cur.id, qty, user, note }); newQty = r.qty; toast(`残数を ${r.qty}個 にしたで`); if (newQty != null) HIST.forEach(h => { if ((h.rows || []).some(x => x.id === cur.id)) h.badge = 'adj'; }); }
     else { await call('editItem', { id: cur.id, name: $('ed-name').value, kind: $('ed-kind').value, owner: $('ed-owner').value }); toast('保存したで'); await refreshCfg(); }
     // スキャン画面のカードも更新
     HIST.forEach(h => (h.rows || []).forEach(r => { if (r.id === cur.id && newQty != null) r.qty = newQty; }));
@@ -760,8 +717,8 @@ async function doAct() {
 /* ---------- 履歴 ---------- */
 async function loadLogs() {
   try {
-    const L = await call('getRecentLogs', 80);
-    $('logs').innerHTML = L.length ? L.map(l => `<div class="log"><b class="t-${esc(l.type)}">${esc(l.type)}</b> ${esc(l.at)} ・ ${esc(l.name || l.jan)} <b>${l.type === '出荷' ? '−' : (l.type === '入荷' ? '＋' : '')}${esc(l.qty)}</b><div class="hint" style="margin-top:2px">📍${esc(l.place)}${l.state ? ' / ' + esc(l.state) : ''}${l.memo ? ' / ' + esc(l.memo) : ''}${l.user ? ' ・ 入力 ' + esc(l.user) : ''}${l.note ? ' ・ ' + esc(l.note) : ''}</div></div>`).join('') : '<div class="empty">まだ履歴がありません</div>';
+    const L = (await call('getRecentLogs', 80)).map(l => Object.assign(l, { type: ({ '入荷': '登録', '数の修正': '残数変更' })[l.type] || l.type }));
+    $('logs').innerHTML = L.length ? L.map(l => `<div class="log"><b class="t-${esc(l.type)}">${esc(l.type)}</b> ${esc(l.at)} ・ ${esc(l.name || l.jan)} <b>${l.type === '出荷' ? '−' : ((l.type === '登録' || (l.type === '残数変更' && Number(l.qty) > 0)) ? '＋' : '')}${esc(l.qty)}</b><div class="hint" style="margin-top:2px">📍${esc(l.place)}${l.state ? ' / ' + esc(l.state) : ''}${l.memo ? ' / ' + esc(l.memo) : ''}${l.user ? ' ・ 入力 ' + esc(l.user) : ''}${l.note ? ' ・ ' + esc(l.note) : ''}</div></div>`).join('') : '<div class="empty">まだ履歴がありません</div>';
   } catch (e) { toast(e, true); }
 }
 
@@ -769,7 +726,6 @@ async function loadLogs() {
 async function refreshCfg() {
   CFG = await call('getConfig');
   Object.values(pickers).forEach(p => p.render());
-  renderDefaults();
 }
 (async () => {
   $('user').value = store('user') || '';
@@ -777,13 +733,10 @@ async function refreshCfg() {
   inPlace = makePicker('in-place', '場所', 'in-place');
   inState = makePicker('in-state', '状態', 'in-state');
   inOwner = makePicker('in-owner', '担当', 'in-owner');
-  inState.onchange = () => { memoHint(); renderDefaults(); };
-  inPlace.onchange = inOwner.onchange = renderDefaults;
-  $('in-memo').addEventListener('input', renderDefaults);
+  inState.onchange = memoHint;
   memoHint();
   mvPlace = makePicker('mv-place', '場所');
   mvState = makePicker('mv-state', '状態');
-  setScanMode(mode);
   renderHist();
   try { await refreshCfg(); } catch (e) { toast(e, true); }
 })();
