@@ -221,7 +221,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   <div class="sheet">
     <h3>事務所のパスコード</h3>
     <div class="hint" style="margin-top:0">管理者から聞いたパスコードを入れてな。この端末に覚えておきます。</div>
-    <input id="passIn" type="password" inputmode="numeric" autocomplete="off" style="margin-top:10px">
+    <input id="passIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px">
     <div id="passErr" class="hint" style="color:var(--ng)"></div>
     <button class="pri big" onclick="submitPass()">OK</button>
   </div>
