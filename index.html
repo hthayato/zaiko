@@ -274,7 +274,7 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 const inGas = !!(window.google && google.script && google.script.run);
 let passWaiters = [];
 async function rawCall(fn, arg) {
-  const body = JSON.stringify({ fn, arg, pass: store('pass') || '' });
+  const body = JSON.stringify({ fn, arg, token: store('tok') || '', pass: store('pass') || '' });
   if (inGas) {
     return await new Promise((ok, ng) => google.script.run.withSuccessHandler(s => ok(JSON.parse(s)))
       .withFailureHandler(e => ng(e && e.message ? e.message : String(e))).apiGs(body));
@@ -287,8 +287,13 @@ async function rawCall(fn, arg) {
 async function call(fn, arg) {
   let r;
   try { r = await rawCall(fn, arg); } catch (e) { throw (typeof e === 'string' ? e : '通信できへんかった。電波を確認してな'); }
-  if (r.code === 'PASS') { await askPass(store('pass') ? 'パスコードが違うみたい' : ''); return call(fn, arg); }
+  if (r.code === 'PASS' || r.code === 'LOCK') {
+    store('tok', ''); const tried = store('pass'); store('pass', '');
+    await askPass(tried || r.code === 'LOCK' ? r.error : '');
+    return call(fn, arg);
+  }
   if (!r.ok) throw r.error || 'エラー';
+  if (r.token) { store('tok', r.token); store('pass', ''); } // 通行証をもらったらパスコードは端末に残さない
   return r.data;
 }
 function askPass(err) {
