@@ -492,15 +492,41 @@ async function quickIn(h) {
   if (!inPlace.value) { h.badge = ''; toast('入荷先の場所を「入荷」タブで選んでな', true); return; }
   await doQuickIn(h);
 }
-async function doQuickIn(h, name) {
+async function doQuickIn(h, name, o) {
+  o = o || {};
+  const qty = Number(o.qty) || 1;
   const r = await call('receive', {
     jan: h.jan, name: name || h.name, kind: h.kind || (h.web && h.web.kind) || '', image: h.image || '',
-    owner: inOwner.value, place: inPlace.value, state: inState.value, memo: $('in-memo').value.trim(), qty: 1, user: $('user').value.trim()
+    owner: o.owner != null ? o.owner : inOwner.value, place: o.place != null ? o.place : inPlace.value,
+    state: o.state != null ? o.state : inState.value, memo: o.memo != null ? o.memo : $('in-memo').value.trim(),
+    qty, user: $('user').value.trim()
   });
-  h.name = r.name || name || h.name; h.badge = 'in'; h.web = null;
+  h.name = r.name || name || h.name; h.badge = 'in'; h.web = null; h.draft = null;
   const row = (h.rows || []).find(x => x.id === r.id);
   if (row) row.qty = r.qty; else (h.rows = h.rows || []).push(r);
-  toast(`＋1 入荷：${h.name}（${r.place} 残 ${r.qty}）`);
+  toast(`＋${qty} 入荷：${h.name}（${r.place} 残 ${r.qty}）`);
+}
+/* 初めての商品カード用：場所・状態のプルダウン（候補＋自由入力） */
+function nfSelect(i, key, kind, cur, allowEmpty) {
+  const opts = CFG[kind] || [];
+  const isFree = cur && opts.indexOf(cur) < 0;
+  return `<select id="nf-${key}-${i}" onchange="nfDraft(${i})">` +
+    (allowEmpty ? `<option value=""${!cur ? ' selected' : ''}>（なし）</option>` : `<option value=""${!cur ? ' selected' : ''}>選んでな</option>`) +
+    opts.map(o => `<option${o === cur ? ' selected' : ''}>${esc(o)}</option>`).join('') +
+    `<option value="__free"${isFree ? ' selected' : ''}>その他（自由に入力）</option></select>` +
+    `<input type="text" id="nf-${key}f-${i}" placeholder="自由に入力" value="${isFree ? esc(cur) : ''}" oninput="nfDraft(${i})" style="margin-top:6px;${isFree ? '' : 'display:none'}">`;
+}
+function nfVal(i, key) {
+  const s = $('nf-' + key + '-' + i); if (!s) return '';
+  const f = $('nf-' + key + 'f-' + i);
+  if (s.value === '__free') { f.style.display = 'block'; return f.value.trim(); }
+  f.style.display = 'none'; return s.value;
+}
+function nfDraft(i) {
+  const h = HIST[i]; if (!h) return;
+  h.draft = { name: $('nf-' + i).value, place: nfVal(i, 'place'), state: nfVal(i, 'state'), memo: $('nf-memo-' + i).value, qty: $('nf-qty-' + i).value };
+  const box = /段ボール|箱/.test(h.draft.state);
+  $('nf-memo-' + i).placeholder = box ? 'どの段ボールか（例：箱A-3）' : '例：上から2段目';
 }
 async function quickOut(h) {
   const have = (h.rows || []).filter(x => x.qty > 0);
@@ -522,9 +548,18 @@ function renderHist(flash) {
     const pic = h.image ? `<img class="pic" src="${esc(h.image)}" referrerpolicy="no-referrer" alt="" onerror="this.outerHTML='<div class=&quot;pic none&quot;>📦</div>'">` : '<div class="pic none">📦</div>';
     const name = h.loading ? '読み込み中…' : (h.name || (h.web && h.web.names && h.web.names[0]) || '（商品名が見つかりません）');
     const locs = have.map(x => `<div class="loc" data-i="${i}" data-id="${esc(x.id)}"><div class="w"><span class="tag pl">📍${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag box">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}${x.owner ? `<span class="tag">${esc(x.owner)}</span>` : ''}</div><b>${x.qty}</b>個</div>`).join('');
+    const d = h.draft || {};
+    const dName = d.name != null ? d.name : (h.web && h.web.names ? h.web.names[0] || '' : '');
+    const dPlace = d.place != null ? d.place : (inPlace ? inPlace.value : '');
+    const dState = d.state != null ? d.state : (inState ? inState.value : '');
+    const dMemo = d.memo != null ? d.memo : '';
     const newForm = !h.loading && !h.name ? `<div class="newform"><label style="margin-top:0">商品名（${h.web && h.web.names && h.web.names.length ? 'Yahooから取得。長ければ直してな' : '入れてな'}）</label>
-        <input type="text" id="nf-${i}" value="${esc(h.web && h.web.names ? h.web.names[0] || '' : '')}">
-        <button class="ok big" style="margin-top:8px" onclick="registerNew(${i})">この名前で登録して ＋1 入荷</button></div>` : '';
+        <input type="text" id="nf-${i}" value="${esc(dName)}" oninput="nfDraft(${i})">
+        <div class="row"><div><label>場所</label>${nfSelect(i, 'place', '場所', dPlace, false)}</div>
+        <div><label>状態</label>${nfSelect(i, 'state', '状態', dState, true)}</div></div>
+        <label>段ボール番号・メモ</label><input type="text" id="nf-memo-${i}" value="${esc(dMemo)}" oninput="nfDraft(${i})" placeholder="${/段ボール|箱/.test(dState) ? 'どの段ボールか（例：箱A-3）' : '例：上から2段目'}">
+        <label>個数</label><div class="qty"><button onclick="step('nf-qty-${i}',-1);nfDraft(${i})">−</button><input type="number" id="nf-qty-${i}" value="${esc(d.qty || 1)}" min="1" inputmode="numeric" oninput="nfDraft(${i})"><button onclick="step('nf-qty-${i}',1);nfDraft(${i})">＋</button></div>
+        <button class="ok big" style="margin-top:10px" onclick="registerNew(${i})">登録して入荷する</button></div>` : '';
     return `<div class="res${flash && i === 0 ? ' flash' : ''}">
       <div class="top">${pic}<div class="info">
         <div class="nm">${esc(name)}${badge}</div>
@@ -546,8 +581,9 @@ function renderHist(flash) {
 async function registerNew(i) {
   const h = HIST[i], nm = ($('nf-' + i).value || '').trim();
   if (!nm) return toast('商品名を入れてな', true);
-  if (!inPlace.value) { toast('入荷先の場所を「入荷」タブで選んでな', true); return show('in'); }
-  try { await doQuickIn(h, nm); saveHist(); renderHist(); } catch (e) { toast(e, true); }
+  const o = { place: nfVal(i, 'place'), state: nfVal(i, 'state'), memo: $('nf-memo-' + i).value.trim(), qty: Math.max(1, Number($('nf-qty-' + i).value) || 1) };
+  if (!o.place) return toast('場所を選んでな', true);
+  try { await doQuickIn(h, nm, o); saveHist(); renderHist(); await refreshCfg(); } catch (e) { toast(e, true); }
 }
 async function histIn(i) {
   const h = HIST[i];
