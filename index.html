@@ -121,11 +121,16 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
   .log{font-size:13px;border-bottom:1px solid var(--bd);padding:8px 2px}
   .t-登録{color:var(--ok)}.t-出荷{color:var(--ng)}.t-移動{color:var(--pri)}.t-残数変更{color:var(--warn)}.t-移行{color:var(--mut)}
   .empty{text-align:center;color:var(--mut);padding:24px 0}
+  #acctBtn{display:none;flex:0 0 auto;padding:6px 10px;font-size:14px;border-radius:999px;color:#fff;background:var(--acc,#2563eb);white-space:nowrap}
+  header{border-bottom:3px solid var(--acc,var(--bd))}
+  .accbar{display:none;margin:0 0 8px;padding:8px 12px;border-radius:10px;color:#fff;background:var(--acc,#2563eb);font-weight:700;font-size:14px}
+  .other{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff4dc;border:1px solid #f5c26b;color:#92400e;font-size:13px;font-weight:600}
 </style>
 </head>
 <body>
 <header>
   <h1>📦 事務所在庫</h1>
+  <button id="acctBtn" onclick="switchAcct()"></button>
   <input id="user" type="text" placeholder="入力者の名前">
 </header>
 
@@ -155,6 +160,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
     <button style="background:none;padding:6px 2px;margin-bottom:6px" onclick="backToScan()">← スキャンに戻る</button>
     <div class="card">
       <h2 style="font-size:17px;margin:0 0 4px">📝 商品登録</h2>
+      <div class="accbar" id="in-acc"></div>
       <div id="in-known"></div>
       <label>JAN（バーコード）</label>
       <div class="row">
@@ -164,7 +170,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
       <input id="in-name" type="text" placeholder="例：BRXL-PT6U3-BKE">
       <div class="row">
         <div><label>種別・メーカー</label><input id="in-kind" type="text" placeholder="例：BUFFALO"></div>
-        <div><label>担当</label><div id="in-owner"></div></div>
+        <div id="in-owner-w"><label>担当</label><div id="in-owner"></div></div>
       </div>
       <label>場所</label>
       <div id="in-place"></div>
@@ -224,8 +230,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
 <!-- パスコード -->
 <div class="modal" id="passModal">
   <div class="sheet">
-    <h3>事務所のパスコード</h3>
-    <div class="hint" style="margin-top:0">管理者から聞いたパスコードを入れてな。この端末に覚えておきます。</div>
+    <h3>パスコード</h3>
+    <div class="hint" style="margin-top:0">使うアカウント（奥村・宇野など）のパスコードを入れてな。パスコードでどっちの在庫か決まります。この端末に覚えておきます。</div>
     <input id="passIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px">
     <div id="passErr" class="hint" style="color:var(--ng)"></div>
     <button class="pri big" onclick="submitPass()">OK</button>
@@ -298,6 +304,7 @@ async function call(fn, arg) {
   }
   if (!r.ok) throw r.error || 'エラー';
   if (r.token) { store('tok', r.token); store('pass', ''); } // 通行証をもらったらパスコードは端末に残さない
+  if (r.acct !== undefined) setAcct(r.acct || '');
   return r.data;
 }
 function askPass(err) {
@@ -310,6 +317,41 @@ function submitPass() {
   const w = passWaiters; passWaiters = []; w.forEach(f => f());
 }
 $('passIn').addEventListener('keydown', e => { if (e.key === 'Enter') submitPass(); });
+
+/* ---------- アカウント（奥村・宇野など） ---------- */
+let ACCT = store('acct') || '';
+const ACC_COLORS = ['#2563eb', '#db2777', '#059669', '#7c3aed', '#ea580c', '#0891b2'];
+function accColor(a) { let h = 0; for (const c of a) h = (h * 31 + c.codePointAt(0)) >>> 0; return ACC_COLORS[h % ACC_COLORS.length]; }
+function paintAcct() {
+  const b = $('acctBtn'), bar = $('in-acc');
+  if (ACCT) {
+    document.documentElement.style.setProperty('--acc', accColor(ACCT));
+    b.textContent = '👤 ' + ACCT + ' ▾'; b.style.display = 'block';
+    bar.textContent = '「' + ACCT + '」の在庫に登録します'; bar.style.display = 'block';
+  } else {
+    document.documentElement.style.removeProperty('--acc');
+    b.style.display = 'none'; bar.style.display = 'none';
+  }
+  $('in-owner-w').style.display = ACCT ? 'none' : '';
+  $('f-owner').style.display = ACCT ? 'none' : '';
+  $('in-go').textContent = ACCT ? ACCT + 'の在庫に登録する' : '登録する';
+}
+function setAcct(a) {
+  if (a === ACCT) return;
+  ACCT = a; store('acct', a);
+  HIST = loadHist(); renderHist(); INV = []; paintAcct();
+  if (a) toast('「' + a + '」の在庫を開いたで');
+}
+async function switchAcct() {
+  if (!confirm('いまは「' + ACCT + '」の在庫です。\n別のアカウントに切り替えますか？（パスコードを入れ直します）')) return;
+  if (live) stopLive();
+  store('tok', ''); store('pass', '');
+  try {
+    await call('ping');
+    await refreshCfg();
+    show('scan');
+  } catch (e) { toast(e, true); }
+}
 
 /* ---------- 共通UI ---------- */
 let CFG = {'場所': [], '状態': [], '担当': []};
@@ -458,9 +500,10 @@ function manualScan() { const v = $('scan-jan').value.trim(); if (v) { $('scan-j
 $('scan-jan').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); manualScan(); } });
 
 /* ---------- スキャン結果（読み取った商品） ---------- */
-let HIST = [];
-try { HIST = JSON.parse(store('hist') || '[]'); } catch (e) { HIST = []; }
-function saveHist() { store('hist', JSON.stringify(HIST.slice(0, 60).map(h => Object.assign({}, h, { loading: false })))); }
+function histKey() { return ACCT ? 'hist:' + ACCT : 'hist'; }
+function loadHist() { try { return JSON.parse(store(histKey()) || '[]'); } catch (e) { return []; } }
+let HIST = loadHist();
+function saveHist() { store(histKey(), JSON.stringify(HIST.slice(0, 60).map(h => Object.assign({}, h, { loading: false })))); }
 function scanFlash(text, ng) {
   const f = $('scanOk'); if (!f) return;
   f.textContent = text; f.className = ng ? 'ng on' : 'on';
@@ -473,9 +516,10 @@ async function handleScan(code) {
   HIST = HIST.filter(h => h.jan !== code); HIST.unshift(tmp); renderHist(true);
   try {
     const r = await call('lookupJan', code);
-    const h = { jan: r.jan, name: r.name, kind: r.kind, image: r.image, rows: r.rows, web: r.web, at: Date.now() };
+    const h = { jan: r.jan, name: r.name, kind: r.kind, image: r.image, rows: r.rows, web: r.web, others: r.others || [], at: Date.now() };
     HIST = HIST.filter(x => x !== tmp && x.jan !== h.jan); HIST.unshift(h);
     scanFlash('✓ ' + (h.name || (h.web && h.web.names && h.web.names[0]) || '未登録の商品') + (h.name ? '（在庫 ' + total(h) + '個）' : ''));
+    if (!h.name && h.others.length) { beep(false); scanFlash('⚠ ' + h.others.map(o => o.acct).join('・') + 'の在庫にある商品', true); }
     saveHist(); renderHist(true);
   } catch (e) {
     HIST = HIST.filter(x => x !== tmp); renderHist(); beep(false); scanFlash('読み取りエラー', true); toast(e, true);
@@ -498,6 +542,7 @@ function renderHist(flash) {
         <div class="jan">${esc(h.jan)} <button onclick="copyJan('${esc(h.jan)}')">コピー</button></div>
         ${h.loading ? '' : (isNew ? '<div class="stock">まだ登録されてへん商品です</div>' : `<div class="stock">在庫 <b>${tot}</b> 個${have.length > 1 ? `（${have.length}か所）` : ''}</div>`)}
       </div></div>
+      ${(h.others || []).length ? `<div class="other">⚠ ${h.others.map(o => esc(o.acct) + 'の在庫に ' + o.qty + '個').join('、')} あります。${isNew ? 'アカウント間違ってへん？' : ''}</div>` : ''}
       ${locs ? `<div class="locs"><div class="hint" style="margin:0">残数は − ＋ で変更。数字をタップすると直接入力・移動</div>${locs}</div>` : ''}
       ${h.loading ? '' : `<div class="acts">
         <button class="${isNew ? 'pri' : ''}" onclick="openIn(${i})">📝 ${isNew ? '商品登録' : '別の場所に登録'}</button>
@@ -539,7 +584,7 @@ function openIn(i) {
     inImage = h.image || '';
     $('in-name').value = h.name || (h.web && h.web.names && h.web.names[0]) || '';
     $('in-kind').value = h.kind || (h.web && h.web.kind) || '';
-    showKnown({ name: h.name, image: h.image, rows: h.rows || [], web: h.web });
+    showKnown({ name: h.name, image: h.image, rows: h.rows || [], web: h.web, others: h.others });
   }
   show('in');
   setTimeout(() => (h && $('in-name').value ? $('in-qty') : (h ? $('in-name') : $('in-name'))).focus(), 80);
@@ -585,6 +630,7 @@ async function lookupIn() {
   } catch (e) { $('in-known').innerHTML = ''; toast(e, true); }
 }
 function showKnown(r) {
+  const oth = (r.others || []).length ? '<div class="other">⚠ ' + r.others.map(o => esc(o.acct) + 'の在庫に ' + o.qty + '個').join('、') + ' あります。「' + esc(ACCT) + '」に登録してええか確認してな</div>' : '';
   const have = (r.rows || []).filter(x => x.qty > 0);
   const web = r.web && r.web.names && r.web.names.length ? r.web : null;
   const img = r.image ? `<img src="${esc(r.image)}" referrerpolicy="no-referrer" style="width:72px;height:72px;object-fit:contain;float:right;margin-left:8px;background:#fff;border-radius:6px">` : '';
@@ -599,6 +645,7 @@ function showKnown(r) {
     $('in-known').innerHTML = '<div class="known"><b>初めての商品</b>：商品名を入れて登録してな。' +
       (r.web && r.web.error ? `<br><span style="color:var(--warn)">${esc(r.web.error)}</span>` : '') + '</div>';
   }
+  if (oth) $('in-known').innerHTML = oth + $('in-known').innerHTML;
 }
 $('in-jan').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); lookupIn(); } });
 $('in-jan').addEventListener('change', lookupIn);
@@ -737,6 +784,7 @@ async function refreshCfg() {
   memoHint();
   mvPlace = makePicker('mv-place', '場所');
   mvState = makePicker('mv-state', '状態');
+  paintAcct();
   renderHist();
   try { await refreshCfg(); } catch (e) { toast(e, true); }
 })();
