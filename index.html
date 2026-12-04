@@ -230,11 +230,16 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
 <!-- パスコード -->
 <div class="modal" id="passModal">
   <div class="sheet">
-    <h3>パスコード</h3>
-    <div class="hint" style="margin-top:0">使うアカウント（奥村・宇野など）のパスコードを入れてな。パスコードでどっちの在庫か決まります。この端末に覚えておきます。</div>
-    <input id="passIn" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:10px">
+    <form id="passForm" autocomplete="on" onsubmit="event.preventDefault(); submitPass();">
+    <h3 id="passTitle">ログイン</h3>
+    <div class="hint" id="passHint" style="margin-top:0">IDとパスワードを入れてな。この端末に覚えておくので、次からは入れんでええよ。</div>
+    <div id="idWrap"><label for="idIn">ID（例：奥村）</label>
+    <input id="idIn" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <label for="passIn">パスワード</label>
+    <input id="passIn" name="password" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false">
     <div id="passErr" class="hint" style="color:var(--ng)"></div>
-    <button class="pri big" onclick="submitPass()">OK</button>
+    <button type="submit" class="pri big">ログイン</button>
+    </form>
   </div>
 </div>
 
@@ -284,7 +289,7 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 const inGas = !!(window.google && google.script && google.script.run);
 let passWaiters = [];
 async function rawCall(fn, arg) {
-  const body = JSON.stringify({ fn, arg, token: store('tok') || '', pass: store('pass') || '' });
+  const body = JSON.stringify({ fn, arg, token: store('tok') || '', id: store('loginId') || '', pass: store('pass') || '' });
   if (inGas) {
     return await new Promise((ok, ng) => google.script.run.withSuccessHandler(s => ok(JSON.parse(s)))
       .withFailureHandler(e => ng(e && e.message ? e.message : String(e))).apiGs(body));
@@ -299,24 +304,35 @@ async function call(fn, arg) {
   try { r = await rawCall(fn, arg); } catch (e) { throw (typeof e === 'string' ? e : '通信できへんかった。電波を確認してな'); }
   if (r.code === 'PASS' || r.code === 'LOCK') {
     store('tok', ''); const tried = store('pass'); store('pass', '');
-    await askPass(tried || r.code === 'LOCK' ? r.error : '');
+    await askPass(tried || r.code === 'LOCK' ? r.error : '', !!r.needId);
     return call(fn, arg);
   }
   if (!r.ok) throw r.error || 'エラー';
-  if (r.token) { store('tok', r.token); store('pass', ''); } // 通行証をもらったらパスコードは端末に残さない
+  if (r.token) { store('tok', r.token); store('pass', ''); } // 通行証をもらったらパスワードは端末に残さない（IDだけ覚えておく）
   if (r.acct !== undefined) setAcct(r.acct || '');
   return r.data;
 }
-function askPass(err) {
-  $('passErr').textContent = err || ''; $('passIn').value = ''; $('passModal').classList.add('on');
-  setTimeout(() => $('passIn').focus(), 50);
+/* ログイン画面：アカウントがあるときは ID＋パスワード、ないときはパスコードだけ */
+function askPass(err, needId) {
+  $('idWrap').style.display = needId ? '' : 'none';
+  $('passTitle').textContent = needId ? 'ログイン' : 'パスコード';
+  $('passHint').textContent = needId
+    ? 'IDとパスワードを入れてな。この端末に覚えておくので、次からは入れんでええよ。'
+    : '管理者から聞いたパスコードを入れてな。この端末に覚えておきます。';
+  $('passErr').textContent = err || ''; $('passIn').value = '';
+  $('idIn').value = needId ? (store('loginId') || '') : '';
+  $('passModal').classList.add('on');
+  setTimeout(() => (needId && !$('idIn').value ? $('idIn') : $('passIn')).focus(), 50);
   return new Promise(ok => passWaiters.push(ok));
 }
 function submitPass() {
-  store('pass', $('passIn').value.trim()); $('passModal').classList.remove('on');
+  const id = $('idWrap').style.display === 'none' ? '' : $('idIn').value.trim();
+  const pw = $('passIn').value.trim();
+  if ($('idWrap').style.display !== 'none' && !id) { $('passErr').textContent = 'IDを入れてな'; return; }
+  if (!pw) { $('passErr').textContent = 'パスワードを入れてな'; return; }
+  store('loginId', id); store('pass', pw); $('passModal').classList.remove('on');
   const w = passWaiters; passWaiters = []; w.forEach(f => f());
 }
-$('passIn').addEventListener('keydown', e => { if (e.key === 'Enter') submitPass(); });
 
 /* ---------- アカウント（奥村・宇野など） ---------- */
 let ACCT = store('acct') || '';
@@ -343,9 +359,9 @@ function setAcct(a) {
   if (a) toast('「' + a + '」の在庫を開いたで');
 }
 async function switchAcct() {
-  if (!confirm('いまは「' + ACCT + '」の在庫です。\n別のアカウントに切り替えますか？（パスコードを入れ直します）')) return;
+  if (!confirm('いまは「' + ACCT + '」の在庫です。\nログアウトして、別のIDでログインし直しますか？')) return;
   if (live) stopLive();
-  store('tok', ''); store('pass', '');
+  store('tok', ''); store('pass', ''); store('loginId', '');
   try {
     await call('ping');
     await refreshCfg();
