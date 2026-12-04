@@ -10,6 +10,7 @@
 <meta name="description" content="スマホでJANを読んで、入荷・出荷・場所をすぐ記録できる在庫管理アプリ">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="事務所在庫">
+<meta name="theme-color" content="#f4f5f9">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 /* ===== 設定 =====
@@ -19,117 +20,185 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4WbrYCmTtqxtcsslJDDubkibNyjE9RR6_8DgicwpH-l1kZa_Q/exec';
 </script>
 <style>
-  :root{--bg:#f3f4f6;--card:#fff;--fg:#1f2328;--mut:#6b7280;--bd:#e3e5e8;--pri:#2563eb;--pri2:#dbe6fd;--ok:#16a34a;--ok2:#dcfce7;--ng:#dc2626;--ng2:#fde2e2;--warn:#d97706}
-  *{box-sizing:border-box}
+  :root{
+    --acc:#4f46e5;
+    --pri:var(--acc);
+    --pri2:color-mix(in srgb,var(--acc) 12%,#fff);
+    --pri3:color-mix(in srgb,var(--acc) 22%,#fff);
+    --bg:#f4f5f9;--card:#fff;--fg:#14161c;--mut:#7a8090;--bd:#e7e9ef;--soft:#f3f4f8;
+    --ok:#12a150;--ok2:#e3f7ec;--ng:#e5484d;--ng2:#fdecec;--warn:#d97706;
+    --sh:0 1px 2px rgba(16,24,40,.04),0 6px 20px rgba(16,24,40,.06);
+    --r:18px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{background:var(--bg)}
-  body{margin:0;color:var(--fg);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",sans-serif;font-size:15px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-  header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);padding:calc(8px + env(safe-area-inset-top)) 14px 8px;display:flex;align-items:center;gap:8px}
-  header h1{font-size:17px;margin:0;flex:1;white-space:nowrap}
-  header input{flex:0 0 120px;width:120px;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;font-size:13px}
-  main{max-width:640px;margin:0 auto;padding:10px 12px}
-  .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:10px}
-  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
-  input[type=text],input[type=number],input[type=search],input[type=password],select{width:100%;padding:10px;border:1px solid var(--bd);border-radius:10px;font-size:16px;background:#fff;color:var(--fg)}
+  body{margin:0;color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.5;padding-bottom:calc(96px + env(safe-area-inset-bottom));
+    background:radial-gradient(1200px 380px at 50% -160px,var(--pri3),transparent 70%) no-repeat,var(--bg)}
+  b,.q,.qn,#in-qty,#act-qty{font-variant-numeric:tabular-nums}
+
+  /* ヘッダー */
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+    background:rgba(255,255,255,.72);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-bottom:1px solid rgba(16,24,40,.06)}
+  header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;display:flex;align-items:center;gap:9px;letter-spacing:.02em;font-weight:800}
+  .logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 55%,#000));box-shadow:0 4px 10px color-mix(in srgb,var(--acc) 35%,transparent)}
+  .logo svg{width:18px;height:18px}
+  header input{flex:0 0 112px;width:112px;padding:7px 10px;border:0;border-radius:999px;font-size:13px;background:var(--soft);color:var(--fg)}
+  #acctBtn{display:none;flex:0 0 auto;padding:6px 12px 6px 8px;font-size:13px;border-radius:999px;color:var(--acc);background:var(--pri2);white-space:nowrap;font-weight:700;align-items:center;gap:6px}
+  #acctBtn .dot{width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;display:inline-grid;place-items:center;font-size:11px;font-weight:800}
+
+  main{max-width:640px;margin:0 auto;padding:14px 14px}
+  .card{background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
+  label{display:block;font-size:12px;color:var(--mut);margin:14px 0 6px;font-weight:600;letter-spacing:.02em}
+  input[type=text],input[type=number],input[type=search],input[type=password],select{width:100%;padding:12px 14px;border:1.5px solid transparent;border-radius:12px;font-size:16px;background:var(--soft);color:var(--fg);outline:none;transition:border-color .15s,background .15s;-webkit-appearance:none;appearance:none}
+  input:focus,select:focus{border-color:var(--acc);background:#fff}
+  select{background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 13px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
   .row{display:flex;gap:8px;align-items:center}
   .row>*{flex:1;min-width:0}
-  button{font-size:15px;border:0;border-radius:10px;padding:11px 14px;cursor:pointer;background:var(--pri2);color:var(--pri);font-weight:600}
-  button.pri{background:var(--pri);color:#fff}
+
+  /* ボタン */
+  button{font-family:inherit;font-size:15px;border:0;border-radius:12px;padding:11px 14px;cursor:pointer;background:var(--pri2);color:var(--acc);font-weight:700;transition:transform .08s,filter .15s,background .15s}
+  button:active{transform:scale(.97)}
+  button.pri{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 88%,#fff),var(--acc));color:#fff;box-shadow:0 6px 16px color-mix(in srgb,var(--acc) 30%,transparent)}
   button.ok{background:var(--ok2);color:var(--ok)}
   button.ng{background:var(--ng2);color:var(--ng)}
-  button.big{width:100%;padding:14px;font-size:17px;margin-top:12px}
+  button.big{width:100%;padding:15px;font-size:16px;margin-top:14px;border-radius:14px}
+  button.ghost{background:var(--soft);color:var(--fg)}
   button:disabled{opacity:.5}
+  .ico{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+  .ico svg{width:18px;height:18px;flex:0 0 auto}
   .scanbtns{display:flex;gap:6px;flex:0 0 auto}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chip{padding:8px 12px;border-radius:999px;border:1px solid var(--bd);background:#fff;color:var(--fg);font-weight:500;font-size:14px}
-  .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
-  .free{margin-top:6px;display:none}
-  .qty{display:flex;align-items:center;gap:8px}
-  .qty button{width:48px;flex:0 0 48px;font-size:20px;padding:8px}
-  .qty input{text-align:center;font-size:20px;font-weight:700}
-  .hint{font-size:12px;color:var(--mut);margin-top:6px}
-  .known{background:#eef6ff;border:1px solid #cfe0ff;border-radius:10px;padding:10px;margin-top:10px;font-size:13px}
-  .item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;cursor:pointer}
+
+  /* 選択チップ */
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{padding:9px 14px;border-radius:999px;border:1.5px solid var(--bd);background:#fff;color:var(--fg);font-weight:600;font-size:14px}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 4px 12px color-mix(in srgb,var(--acc) 28%,transparent)}
+  .free{margin-top:8px;display:none}
+
+  .qty{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:5px}
+  .qty button{width:48px;flex:0 0 48px;height:44px;font-size:22px;padding:0;background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+  .qty input{text-align:center;font-size:22px;font-weight:800;background:transparent;border:0;padding:6px}
+  .qty input:focus{background:transparent}
+  .hint{font-size:12px;color:var(--mut);margin-top:8px;line-height:1.55}
+  .known{background:var(--pri2);border-radius:14px;padding:12px;margin-top:12px;font-size:13px}
+  .known img{border-radius:10px!important}
+
+  /* 在庫一覧 */
+  .item{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px;display:flex;gap:12px;align-items:center;cursor:pointer;box-shadow:var(--sh);transition:transform .08s}
+  .item:active{transform:scale(.99)}
   .item .main{flex:1;min-width:0}
-  .item .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .item .sub{font-size:12px;color:var(--mut);margin-top:3px}
-  .item .q{font-size:22px;font-weight:800;min-width:44px;text-align:right}
-  .item .q small{font-size:11px;color:var(--mut);font-weight:500}
+  .item .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .item .sub{font-size:12px;color:var(--mut);margin-top:4px}
+  .item .q{font-size:24px;font-weight:800;min-width:48px;text-align:center;line-height:1.1;padding:6px 4px;border-radius:12px;background:var(--pri2);color:var(--acc)}
+  .item .q small{font-size:10px;font-weight:700;opacity:.8}
   .item.zero{opacity:.45}
-  .thumb{width:52px;height:52px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--bd);flex:0 0 52px}
-  .noimg{width:52px;height:52px;border-radius:8px;background:#f0f1f3;flex:0 0 52px;display:grid;place-items:center;color:#9ca3af;font-size:22px}
-  .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;background:#f0f1f3;margin:0 4px 2px 0;color:#374151}
-  .tag.box{background:#fff4dc;color:#92400e}
-  .tag.pl{background:#e6f4ea;color:#166534}
-  nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
-  nav button{flex:1;background:none;border-radius:0;color:var(--mut);padding:9px 4px 11px;font-size:12px;font-weight:600}
-  nav button span{display:block;font-size:20px;margin-bottom:2px}
-  nav button.on{color:var(--pri)}
-  .page{display:none}.page.on{display:block}
-  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:20;align-items:flex-end;justify-content:center}
+  .thumb{width:56px;height:56px;border-radius:12px;object-fit:contain;background:#fff;border:1px solid var(--bd);flex:0 0 56px}
+  .noimg{width:56px;height:56px;border-radius:12px;background:var(--soft);flex:0 0 56px;display:grid;place-items:center;color:#b3b8c4;font-size:22px}
+  .tag{display:inline-block;font-size:11px;padding:3px 8px;border-radius:999px;background:var(--soft);margin:0 4px 3px 0;color:#3a3f4b;font-weight:600}
+  .tag.box{background:#fff3dc;color:#8a4b08}
+  .tag.pl{background:var(--pri2);color:var(--acc)}
+
+  /* 下のタブ（浮いたバー） */
+  nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(420px,calc(100% - 28px));display:flex;gap:4px;padding:6px;z-index:6;border-radius:22px;
+    background:rgba(255,255,255,.82);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);box-shadow:0 10px 30px rgba(16,24,40,.14),0 0 0 1px rgba(16,24,40,.05)}
+  nav button{flex:1;background:none;border-radius:16px;color:var(--mut);padding:8px 4px 7px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav button span{display:grid;place-items:center;height:24px}
+  nav button svg{width:23px;height:23px}
+  nav button.on{color:var(--acc);background:var(--pri2)}
+
+  .page{display:none}.page.on{display:block;animation:pg .22s ease}
+  @keyframes pg{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  /* 下から出るシート */
+  .modal{position:fixed;inset:0;background:rgba(10,14,24,.42);display:none;z-index:20;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
   .modal.on{display:flex}
-  .sheet{background:var(--card);width:100%;max-width:640px;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
-  .sheet h3{margin:0 0 4px;font-size:16px}
-  .seg{display:flex;background:#f0f1f3;border-radius:10px;padding:3px;margin:8px 0}
-  .seg button{flex:1;background:none;color:var(--mut);padding:9px 4px}
-  .seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.1)}
-  #liveWrap{position:relative;border-radius:12px;overflow:hidden;background:#000;max-height:38vh}
+  .sheet{position:relative;background:var(--card);width:100%;max-width:640px;border-radius:26px 26px 0 0;padding:26px 18px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+  .sheet::before{content:"";position:absolute;top:9px;left:50%;transform:translateX(-50%);width:40px;height:5px;border-radius:9px;background:#dfe2e8}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .sheet h3{margin:0 0 4px;font-size:19px;font-weight:800}
+  .seg{display:flex;background:var(--soft);border-radius:13px;padding:4px;margin:12px 0 4px}
+  .seg button{flex:1;background:none;color:var(--mut);padding:9px 4px;border-radius:10px}
+  .seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+
+  /* カメラ */
+  #liveWrap{position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#1b1f2a,#0b0d12);max-height:38vh}
   #live,#reader{width:100%;min-height:180px}
   #live video{max-height:38vh;object-fit:cover}
-  #scanOk{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;background:rgba(22,163,74,.95);color:#fff;font-weight:700;font-size:16px;transform:translateY(100%);transition:transform .15s;z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #scanOk{position:absolute;left:10px;right:10px;bottom:10px;padding:11px 14px;border-radius:12px;background:rgba(18,161,80,.96);color:#fff;font-weight:800;font-size:15px;transform:translateY(140%);transition:transform .18s cubic-bezier(.2,.8,.2,1);z-index:3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 8px 20px rgba(0,0,0,.25)}
   #scanOk.on{transform:none}
-  #scanOk.ng{background:rgba(220,38,38,.95)}
-  .res.latest{border:2px solid var(--ok)}
-  #liveOff{position:absolute;inset:0;display:grid;place-items:center;color:#cbd5e1;font-size:14px;text-align:center;padding:20px}
-  .camctl{display:flex;gap:6px;margin-top:8px}
-  .camctl button{flex:1;padding:10px}
+  #scanOk.ng{background:rgba(229,72,77,.96)}
+  #liveOff{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;color:#aab1c0;font-size:14px;text-align:center;padding:20px}
+  #liveOff::before{content:"";width:150px;height:74px;border-radius:12px;
+    background:linear-gradient(#fff,#fff) 0 0/18px 3px,linear-gradient(#fff,#fff) 0 0/3px 18px,linear-gradient(#fff,#fff) 100% 0/18px 3px,linear-gradient(#fff,#fff) 100% 0/3px 18px,
+      linear-gradient(#fff,#fff) 0 100%/18px 3px,linear-gradient(#fff,#fff) 0 100%/3px 18px,linear-gradient(#fff,#fff) 100% 100%/18px 3px,linear-gradient(#fff,#fff) 100% 100%/3px 18px,
+      repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 2px,transparent 2px 5px,rgba(255,255,255,.2) 5px 6px,transparent 6px 9px) 50% 50%/110px 40px;
+    background-repeat:no-repeat;opacity:.85}
+  .camctl{display:flex;gap:8px;margin-top:10px}
+  .camctl button{flex:1;padding:12px}
+  .camctl #camSw{flex:0 0 auto}
   .defaults{font-size:12px;color:var(--mut);margin-top:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .defaults b{color:var(--fg)}
-  .defaults a{color:var(--pri);font-weight:600;cursor:pointer}
-  .res{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+  .defaults a{color:var(--acc);font-weight:600;cursor:pointer}
+  .orline{display:flex;align-items:center;gap:10px;color:#a3a9b6;font-size:11px;margin:12px 0 2px}
+  .orline::before,.orline::after{content:"";flex:1;height:1px;background:var(--bd)}
+
+  /* 読み取った商品カード */
+  .res{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:var(--sh);border:2px solid transparent}
+  .res.latest{border-color:color-mix(in srgb,var(--ok) 70%,#fff)}
   .res.flash{animation:fl .9s}
-  @keyframes fl{from{box-shadow:0 0 0 3px var(--pri)}to{box-shadow:0 0 0 0 transparent}}
-  .res .top{display:flex;gap:12px}
-  .res .pic{width:84px;height:84px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--bd);flex:0 0 84px}
-  .res .pic.none{display:grid;place-items:center;color:#9ca3af;font-size:30px;background:#f0f1f3}
+  @keyframes fl{from{box-shadow:0 0 0 6px color-mix(in srgb,var(--ok) 35%,transparent)}to{box-shadow:var(--sh)}}
+  .res .top{display:flex;gap:14px}
+  .res .pic{width:88px;height:88px;border-radius:14px;object-fit:contain;background:#fff;border:1px solid var(--bd);flex:0 0 88px}
+  .res .pic.none{display:grid;place-items:center;color:#b3b8c4;font-size:30px;background:var(--soft);border:0}
   .res .info{flex:1;min-width:0}
-  .res .nm{font-weight:700;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  .res .jan{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:var(--mut);margin-top:4px;display:flex;align-items:center;gap:6px}
-  .res .jan button{padding:2px 8px;font-size:11px;border-radius:6px}
-  .res .stock{font-size:13px;margin-top:6px}
-  .res .stock b{font-size:18px}
-  .acts{display:flex;gap:6px;margin-top:8px}
-  .acts button{flex:1;padding:10px 4px;font-size:14px}
-  .locs{margin-top:8px;display:flex;flex-direction:column;gap:6px}
-  .loc{display:flex;align-items:center;gap:8px;border:1px solid var(--bd);border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer}
+  .res .nm{font-weight:800;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .res .jan{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;color:var(--mut);margin-top:5px;display:flex;align-items:center;gap:6px}
+  .res .jan button{padding:3px 9px;font-size:11px;border-radius:999px;background:var(--soft);color:var(--mut)}
+  .res .stock{font-size:13px;margin-top:6px;color:var(--mut)}
+  .res .stock b{font-size:22px;color:var(--fg);margin:0 2px}
+  .acts{display:flex;gap:8px;margin-top:12px}
+  .acts button{flex:1;padding:11px 4px;font-size:14px}
+  .acts button.x{flex:0 0 46px;background:var(--soft);color:var(--mut)}
+  .locs{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  .loc{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:14px;padding:8px 8px 8px 12px;font-size:13px;cursor:pointer}
   .loc .w{flex:1;min-width:0}
   .loc b{font-size:16px}
-  .qc{display:flex;align-items:center;gap:6px}
-  .qc button{width:40px;height:40px;padding:0;font-size:20px;border-radius:10px}
-  .qc .qm{background:var(--ng2);color:var(--ng)}
-  .qc .qp{background:var(--ok2);color:var(--ok)}
-  .qc .qn{min-width:34px;text-align:center;font-size:20px}
+  .qc{display:flex;align-items:center;gap:2px;background:#fff;border-radius:12px;padding:3px;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+  .qc button{width:40px;height:38px;padding:0;font-size:20px;border-radius:9px}
+  .qc .qm{background:transparent;color:var(--fg)}
+  .qc .qp{background:var(--acc);color:#fff}
+  .qc .qn{min-width:36px;text-align:center;font-size:19px;font-weight:800}
   .newform{margin-top:10px;border-top:1px dashed var(--bd);padding-top:8px}
-  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:middle}
-  .badge.in{background:var(--ok2);color:var(--ok)}.badge.out{background:var(--ng2);color:var(--ng)}.badge.new{background:#fff4dc;color:#92400e}
-  .histhead{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 6px;font-size:13px;color:var(--mut)}
-  .histhead button{padding:4px 10px;font-size:12px}
-  #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:30;max-width:90%;text-align:center}
-  #toast.ng{background:var(--ng)}
-  .filters{display:flex;gap:6px;margin-top:8px}
-  .filters select{font-size:14px;padding:8px}
-  .sum{font-size:12px;color:var(--mut);margin:6px 2px 8px}
-  .log{font-size:13px;border-bottom:1px solid var(--bd);padding:8px 2px}
-  .t-登録{color:var(--ok)}.t-出荷{color:var(--ng)}.t-移動{color:var(--pri)}.t-残数変更{color:var(--warn)}.t-移行{color:var(--mut)}
-  .empty{text-align:center;color:var(--mut);padding:24px 0}
-  #acctBtn{display:none;flex:0 0 auto;padding:6px 10px;font-size:14px;border-radius:999px;color:#fff;background:var(--acc,#2563eb);white-space:nowrap}
-  header{border-bottom:3px solid var(--acc,var(--bd))}
-  .accbar{display:none;margin:0 0 8px;padding:8px 12px;border-radius:10px;color:#fff;background:var(--acc,#2563eb);font-weight:700;font-size:14px}
-  .other{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fff4dc;border:1px solid #f5c26b;color:#92400e;font-size:13px;font-weight:600}
+  .badge{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:2px}
+  .badge.in{background:var(--ok2);color:var(--ok)}.badge.out{background:var(--ng2);color:var(--ng)}.badge.new{background:#fff3dc;color:#8a4b08}
+  .histhead{display:flex;justify-content:space-between;align-items:center;margin:18px 4px 10px;font-size:14px;font-weight:800}
+  .histhead button{padding:5px 12px;font-size:12px;border-radius:999px;background:#fff;color:var(--mut);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+
+  #toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(20,22,28,.92);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;display:none;z-index:30;max-width:90%;text-align:center;box-shadow:0 10px 24px rgba(0,0,0,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+  #toast.ng{background:rgba(229,72,77,.96)}
+  .filters{display:flex;gap:8px;margin-top:10px}
+  .filters select{font-size:14px;padding:10px 30px 10px 12px}
+  .sum{font-size:12px;color:var(--mut);margin:4px 4px 10px;font-weight:600}
+
+  /* 履歴 */
+  .log{display:flex;gap:10px;align-items:flex-start;padding:11px 2px;border-bottom:1px solid var(--bd);font-size:13px}
+  .log:last-child{border-bottom:0}
+  .log .lt{flex:0 0 auto;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--soft);margin-top:1px}
+  .log .lb{flex:1;min-width:0}
+  .log .ln{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .log .lq{flex:0 0 auto;font-size:16px;font-weight:800}
+  .lt.t-登録{background:var(--ok2);color:var(--ok)}.lt.t-出荷{background:var(--ng2);color:var(--ng)}.lt.t-移動{background:var(--pri2);color:var(--acc)}.lt.t-残数変更{background:#fff3dc;color:#8a4b08}.lt.t-移行{color:var(--mut)}
+  .empty{text-align:center;color:var(--mut);padding:30px 0}
+
+  .accbar{display:none;margin:6px 0 4px;padding:10px 14px;border-radius:14px;color:#fff;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#000));font-weight:800;font-size:14px}
+  .other{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff3dc;color:#8a4b08;font-size:13px;font-weight:700}
+  .pagehead{display:flex;align-items:center;gap:8px;margin:2px 2px 12px}
+  .pagehead h2{font-size:20px;margin:0;font-weight:800}
+  .back{background:#fff;color:var(--fg);padding:8px 12px;border-radius:999px;font-size:13px;box-shadow:0 1px 2px rgba(16,24,40,.08)}
 </style>
 </head>
 <body>
 <header>
-  <h1>📦 事務所在庫</h1>
+  <h1><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg></span>事務所在庫</h1>
   <button id="acctBtn" onclick="switchAcct()"></button>
   <input id="user" type="text" placeholder="入力者の名前">
 </header>
@@ -140,16 +209,17 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
     <div class="card" style="padding:10px">
       <div id="liveWrap"><div id="live"></div><div id="scanOk"></div><div id="liveOff">「カメラ開始」を押して、バーコードを映してな</div></div>
       <div class="camctl">
-        <button class="pri" id="camBtn" onclick="toggleLive()">📷 カメラ開始</button>
-        <button id="camSw" onclick="switchCam()" style="display:none">🔄 切替</button>
+        <button class="pri" id="camBtn" onclick="toggleLive()"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラ開始</span></button>
+        <button id="camSw" onclick="switchCam()" style="display:none"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>切替</span></button>
       </div>
       <div class="hint" id="camLabel" style="margin-top:4px"></div>
       <div class="hint" style="margin-top:2px">ピントが合わん時：15〜20cm離して、バーコードを枠の横幅いっぱいくらいに。ぼやけたままなら「切替」で別のレンズへ</div>
+      <div class="orline">または</div>
       <div class="row" style="margin-top:8px">
         <input id="scan-jan" type="text" inputmode="numeric" placeholder="JANを手入力 / USBリーダーでピッ" autocomplete="off">
-        <button style="flex:0 0 auto" onclick="manualScan()">検索</button>
+        <button style="flex:0 0 auto" onclick="manualScan()" aria-label="検索"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg></span></button>
       </div>
-      <button style="width:100%;margin-top:8px;padding:9px;font-size:14px" onclick="openIn(null)">📝 JANがない商品を登録する</button>
+      <button class="ghost" style="width:100%;margin-top:8px;padding:11px;font-size:14px" onclick="openIn(null)"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>JANがない商品を登録する</span></button>
     </div>
     <div class="histhead"><span id="histCount">読み取った商品</span><button onclick="clearHist()">全部消す</button></div>
     <div id="results"></div>
@@ -157,9 +227,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
 
   <!-- 入荷（細かく登録） -->
   <section id="p-in" class="page">
-    <button style="background:none;padding:6px 2px;margin-bottom:6px" onclick="backToScan()">← スキャンに戻る</button>
+    <div class="pagehead"><button class="back ico" onclick="backToScan()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>スキャン</button><h2>商品登録</h2></div>
     <div class="card">
-      <h2 style="font-size:17px;margin:0 0 4px">📝 商品登録</h2>
       <div class="accbar" id="in-acc"></div>
       <div id="in-known"></div>
       <label>JAN（バーコード）</label>
@@ -212,9 +281,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
 </main>
 
 <nav>
-  <button class="on" data-p="scan"><span>📷</span>スキャン</button>
-  <button data-p="list"><span>🔍</span>在庫</button>
-  <button data-p="log"><span>🕘</span>履歴</button>
+  <button class="on" data-p="scan"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span>スキャン</button>
+  <button data-p="list"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg></span>在庫</button>
+  <button data-p="log"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>履歴</button>
 </nav>
 
 <!-- 入荷タブ用のカメラ -->
@@ -223,7 +292,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
     <h3>バーコードを映してな</h3>
     <div id="reader"></div>
     <div id="scanMsg" class="hint"></div>
-    <button class="big" onclick="stopModalScan()">閉じる</button>
+    <button class="big ghost" onclick="stopModalScan()">閉じる</button>
   </div>
 </div>
 
@@ -275,7 +344,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzJjfh621xWl0LhbXROf4Wb
       <label>備考（任意）</label><input id="act-note" type="text" placeholder="例：FBA納品、メルカリで売れた">
     </div>
     <button class="pri big" id="act-go" onclick="doAct()">出荷する</button>
-    <button class="big" onclick="closeAct()">やめる</button>
+    <button class="big ghost" onclick="closeAct()">やめる</button>
   </div>
 </div>
 
@@ -342,7 +411,7 @@ function paintAcct() {
   const b = $('acctBtn'), bar = $('in-acc');
   if (ACCT) {
     document.documentElement.style.setProperty('--acc', accColor(ACCT));
-    b.textContent = '👤 ' + ACCT + ' ▾'; b.style.display = 'block';
+    b.innerHTML = '<span class="dot">' + esc([...ACCT][0] || '') + '</span>' + esc(ACCT) + ' ▾'; b.style.display = 'inline-flex';
     bar.textContent = '「' + ACCT + '」の在庫に登録します'; bar.style.display = 'block';
   } else {
     document.documentElement.style.removeProperty('--acc');
@@ -486,7 +555,7 @@ async function startLive() {
     await pickCams();
     live = await startScanner('live', onLiveCode);
     $('liveOff').style.display = 'none';
-    $('camBtn').textContent = '⏹ カメラ停止'; $('camBtn').className = '';
+    $('camBtn').innerHTML = '<span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>カメラ停止</span>'; $('camBtn').className = 'ghost';
     $('camSw').style.display = cams.length > 1 ? 'block' : 'none';
   } catch (e) {
     live = null;
@@ -499,7 +568,7 @@ async function stopLive() {
   const s = live; live = null;
   if (s) { try { await s.stop(); } catch (e) {} try { s.clear(); } catch (e) {} }
   $('liveOff').style.display = 'grid'; $('liveOff').textContent = '「カメラ開始」を押して、バーコードを映してな';
-  $('camBtn').textContent = '📷 カメラ開始'; $('camBtn').className = 'pri'; $('camSw').style.display = 'none';
+  $('camBtn').innerHTML = '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>カメラ開始</span>'; $('camBtn').className = 'pri'; $('camSw').style.display = 'none';
 }
 async function switchCam() {
   if (!cams.length) return;
@@ -551,7 +620,7 @@ function renderHist(flash) {
     const isNew = !h.loading && !h.name;
     const name = h.loading ? '読み込み中…' : (h.name || (h.web && h.web.names && h.web.names[0]) || '（商品名が見つかりません）');
     const badge = isNew ? '<span class="badge new">未登録</span>' : (h.badge === 'in' ? '<span class="badge in">登録した</span>' : h.badge === 'adj' ? '<span class="badge in">残数を更新</span>' : '');
-    const locs = have.map(x => `<div class="loc" data-i="${i}" data-id="${esc(x.id)}"><div class="w"><span class="tag pl">📍${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag box">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}${x.owner ? `<span class="tag">${esc(x.owner)}</span>` : ''}</div><div class="qc"><button class="qm" data-d="-1">−</button><b class="qn">${x.qty}</b><button class="qp" data-d="1">＋</button></div></div>`).join('');
+    const locs = have.map(x => `<div class="loc" data-i="${i}" data-id="${esc(x.id)}"><div class="w"><span class="tag pl">${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag box">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}${x.owner && !ACCT ? `<span class="tag">${esc(x.owner)}</span>` : ''}</div><div class="qc"><button class="qm" data-d="-1">−</button><b class="qn">${x.qty}</b><button class="qp" data-d="1">＋</button></div></div>`).join('');
     return `<div class="res${flash && i === 0 ? ' flash' : ''}${i === 0 ? ' latest' : ''}">
       <div class="top">${pic}<div class="info">
         <div class="nm">${esc(name)}${badge}</div>
@@ -561,8 +630,8 @@ function renderHist(flash) {
       ${(h.others || []).length ? `<div class="other">⚠ ${h.others.map(o => esc(o.acct) + 'の在庫に ' + o.qty + '個').join('、')} あります。${isNew ? 'アカウント間違ってへん？' : ''}</div>` : ''}
       ${locs ? `<div class="locs"><div class="hint" style="margin:0">残数は − ＋ で変更。数字をタップすると直接入力・移動</div>${locs}</div>` : ''}
       ${h.loading ? '' : `<div class="acts">
-        <button class="${isNew ? 'pri' : ''}" onclick="openIn(${i})">📝 ${isNew ? '商品登録' : '別の場所に登録'}</button>
-        <button style="flex:0 0 48px" onclick="removeHist(${i})">✕</button></div>`}
+        <button class="${isNew ? 'pri' : ''}" onclick="openIn(${i})">${isNew ? '＋ 商品登録' : '＋ 別の場所に登録'}</button>
+        <button class="x" onclick="removeHist(${i})" aria-label="消す">✕</button></div>`}
     </div>`;
   }).join('');
   $('results').querySelectorAll('.loc').forEach(el => el.onclick = ev => {
@@ -698,8 +767,8 @@ function itemHtml(x) {
   return `<div class="item${x.qty <= 0 ? ' zero' : ''}" data-id="${esc(x.id)}">${pic}
     <div class="main">
       <div class="nm">${esc(x.name || '(商品名なし)')}</div>
-      <div class="sub"><span class="tag pl">📍${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag${box ? ' box' : ''}">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}</div>
-      <div class="sub">${esc(x.kind)}${x.kind && x.owner ? ' ・ ' : ''}${x.owner ? '担当 ' + esc(x.owner) : ''}${x.jan ? ' ・ ' + esc(x.jan) : ''}</div>
+      <div class="sub"><span class="tag pl">${esc(x.place || '未設定')}</span>${x.state ? `<span class="tag${box ? ' box' : ''}">${esc(x.state)}</span>` : ''}${x.memo ? `<span class="tag box">${esc(x.memo)}</span>` : ''}</div>
+      <div class="sub">${esc(x.kind)}${x.kind && x.owner && !ACCT ? ' ・ ' : ''}${x.owner && !ACCT ? '担当 ' + esc(x.owner) : ''}${x.jan ? ' ・ ' + esc(x.jan) : ''}</div>
     </div>
     <div class="q">${x.qty}<br><small>個</small></div></div>`;
 }
@@ -781,7 +850,7 @@ async function doAct() {
 async function loadLogs() {
   try {
     const L = (await call('getRecentLogs', 80)).map(l => Object.assign(l, { type: ({ '入荷': '登録', '数の修正': '残数変更' })[l.type] || l.type }));
-    $('logs').innerHTML = L.length ? L.map(l => `<div class="log"><b class="t-${esc(l.type)}">${esc(l.type)}</b> ${esc(l.at)} ・ ${esc(l.name || l.jan)} <b>${l.type === '出荷' ? '−' : ((l.type === '登録' || (l.type === '残数変更' && Number(l.qty) > 0)) ? '＋' : '')}${esc(l.qty)}</b><div class="hint" style="margin-top:2px">📍${esc(l.place)}${l.state ? ' / ' + esc(l.state) : ''}${l.memo ? ' / ' + esc(l.memo) : ''}${l.user ? ' ・ 入力 ' + esc(l.user) : ''}${l.note ? ' ・ ' + esc(l.note) : ''}</div></div>`).join('') : '<div class="empty">まだ履歴がありません</div>';
+    $('logs').innerHTML = L.length ? L.map(l => `<div class="log"><span class="lt t-${esc(l.type)}">${esc(l.type)}</span><div class="lb"><div class="ln">${esc(l.name || l.jan)}</div><div class="hint" style="margin-top:2px">${esc(l.at)} ・ ${esc(l.place)}${l.state ? ' / ' + esc(l.state) : ''}${l.memo ? ' / ' + esc(l.memo) : ''}${l.user ? ' ・ ' + esc(l.user) : ''}${l.note ? ' ・ ' + esc(l.note) : ''}</div></div><b class="lq">${l.type === '出荷' ? '−' : ((l.type === '登録' || (l.type === '残数変更' && Number(l.qty) > 0)) ? '＋' : '')}${esc(l.qty)}</b></div>`).join('') : '<div class="empty">まだ履歴がありません</div>';
   } catch (e) { toast(e, true); }
 }
 
